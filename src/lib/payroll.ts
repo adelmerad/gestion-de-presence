@@ -45,6 +45,8 @@ export interface EmployeeMonthTotal {
   bonusScans: number;
   /** Payé au salaire mensuel fixe (inclus dans total). */
   fixed: boolean;
+  /** Prime du mois en DA (incluse dans total). */
+  bonus: number;
   total: number;
 }
 
@@ -59,32 +61,35 @@ export interface MonthTotals {
  * uniquement s'ils ont des entrées ce mois-là, pour ne pas faire
  * disparaître l'historique de paie d'un employé qui a quitté.
  * Le médecin chef n'apparaît pas: il n'est pas payé via l'application.
+ * `bonuses`: primes du mois, par id d'employé.
  */
 export function monthlyTotals(
   employees: Employee[],
   store: AttendanceStore,
   monthKey: string,
   rates: Rates,
+  bonuses: Record<string, number> = {},
 ): MonthTotals {
   const datesInMonth = Object.keys(store).filter((d) => d.startsWith(monthKey));
 
   const relevantEmployees = employees.filter((emp) => {
     if (emp.role === "chef") return false;
-    if (emp.active) return true;
+    if (emp.active || bonuses[emp.id]) return true;
     return datesInMonth.some((date) => store[date][emp.id] !== undefined);
   });
 
   const perEmployee: EmployeeMonthTotal[] = relevantEmployees.map((employee) => {
     let count = 0;
     let bonusScans = 0;
-    let total = employee.monthlySalary ?? 0;
+    const bonus = bonuses[employee.id] ?? 0;
+    let total = (employee.monthlySalary ?? 0) + bonus;
     for (const date of datesInMonth) {
       const value = store[date][employee.id];
       count += dailyCount(employee.role, value);
       if (employee.role !== "manipulateur") bonusScans += dailyScans(employee.role, value);
       total += dailyPay(employee, value, rates);
     }
-    return { employee, count, bonusScans, fixed: Boolean(employee.monthlySalary), total };
+    return { employee, count, bonusScans, fixed: Boolean(employee.monthlySalary), bonus, total };
   });
 
   const grandTotal = perEmployee.reduce((sum, e) => sum + e.total, 0);

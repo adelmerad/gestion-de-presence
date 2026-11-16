@@ -1,6 +1,6 @@
 import fs from "fs/promises";
 import path from "path";
-import { AttendanceDay, AttendanceStore, Employee, Rates } from "./types";
+import { AttendanceDay, AttendanceStore, BonusStore, Employee, Rates } from "./types";
 import { SEED_EMPLOYEES, SEED_RATES } from "./seed";
 import * as redisStore from "./redisStore";
 
@@ -12,6 +12,7 @@ const DATA_DIR = path.join(process.cwd(), "data");
 const EMPLOYEES_FILE = path.join(DATA_DIR, "employees.json");
 const ATTENDANCE_FILE = path.join(DATA_DIR, "attendance.json");
 const RATES_FILE = path.join(DATA_DIR, "rates.json");
+const BONUSES_FILE = path.join(DATA_DIR, "bonuses.json");
 
 // Chaîne toutes les opérations (lecture + modification + écriture) par fichier.
 // Indispensable: si on ne sérialisait que l'écriture, deux requêtes lancées
@@ -142,6 +143,29 @@ export async function setAttendanceDay(dateISO: string, entries: AttendanceDay):
     return next;
   });
   return store[dateISO] ?? {};
+}
+
+export async function readBonuses(): Promise<BonusStore> {
+  if (remote) return redisStore.readBonuses();
+  await ensureSeed();
+  return readJson<BonusStore>(BONUSES_FILE, {});
+}
+
+/** Enregistre la prime d'un employé pour un mois (0 = retirer la prime). */
+export async function setBonus(monthKey: string, employeeId: string, amount: number): Promise<void> {
+  if (remote) return redisStore.setBonus(monthKey, employeeId, amount);
+  await ensureSeed();
+  await mutateJson(BONUSES_FILE, {} as BonusStore, (current) => {
+    const month = { ...current[monthKey] };
+    if (amount > 0) {
+      month[employeeId] = amount;
+    } else {
+      delete month[employeeId];
+    }
+    const next = { ...current, [monthKey]: month };
+    if (Object.keys(month).length === 0) delete next[monthKey];
+    return next;
+  });
 }
 
 export async function readRates(): Promise<Rates> {

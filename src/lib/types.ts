@@ -14,6 +14,10 @@ export const isDoctor = (role: Role) => DOCTOR_ROLES.includes(role);
 export const SCAN_BONUS_ROLES: Role[] = ["technicien", "receptionniste"];
 export const canDoBonusScans = (role: Role) => SCAN_BONUS_ROLES.includes(role);
 
+/** Rôles qui peuvent recevoir une prime du mois (montant libre, donné de temps en temps). */
+export const MONTH_BONUS_ROLES: Role[] = ["technicien", "receptionniste"];
+export const canGetMonthBonus = (role: Role) => MONTH_BONUS_ROLES.includes(role);
+
 export interface Employee {
   id: string;
   name: string;
@@ -47,6 +51,11 @@ export interface AttendanceDay {
 
 export interface AttendanceStore {
   [dateISO: string]: AttendanceDay;
+}
+
+/** Primes du mois en DA: mois "YYYY-MM" -> id employé -> montant. */
+export interface BonusStore {
+  [monthKey: string]: { [employeeId: string]: number };
 }
 
 export const ROLE_LABELS: Record<Role, string> = {

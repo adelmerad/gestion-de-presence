@@ -1,6 +1,11 @@
-import { AttendanceStore, Employee, Rates } from "@/lib/types";
+"use client";
+
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { AttendanceStore, canGetMonthBonus, Employee, Rates } from "@/lib/types";
 import { monthlyTotals } from "@/lib/payroll";
 import { ROLE_STYLES } from "@/lib/roleStyles";
+import { BonusModal } from "./BonusModal";
 
 interface MonthSummaryPanelProps {
   employees: Employee[];
@@ -8,13 +13,17 @@ interface MonthSummaryPanelProps {
   monthKey: string;
   monthLabel: string;
   rates: Rates;
+  /** Primes du mois affiché, par id d'employé. */
+  bonuses: Record<string, number>;
+  onSaveBonus: (employeeId: string, amount: number) => Promise<void>;
 }
 
 const formatDA = (n: number) => n.toLocaleString("fr-FR");
 
 /** Récapitulatif présenté comme une fiche de paie: lignes à points de conduite, total souligné double. */
-export function MonthSummaryPanel({ employees, attendance, monthKey, monthLabel, rates }: MonthSummaryPanelProps) {
-  const { perEmployee, grandTotal } = monthlyTotals(employees, attendance, monthKey, rates);
+export function MonthSummaryPanel({ employees, attendance, monthKey, monthLabel, rates, bonuses, onSaveBonus }: MonthSummaryPanelProps) {
+  const { perEmployee, grandTotal } = monthlyTotals(employees, attendance, monthKey, rates, bonuses);
+  const [bonusEmployee, setBonusEmployee] = useState<Employee | null>(null);
 
   return (
     <section className="rounded-[10px] border border-line bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
@@ -24,7 +33,7 @@ export function MonthSummaryPanel({ employees, attendance, monthKey, monthLabel,
       </header>
 
       <ul className="px-5 py-2">
-        {perEmployee.map(({ employee, count, bonusScans, fixed, total }) => {
+        {perEmployee.map(({ employee, count, bonusScans, fixed, bonus, total }) => {
           const unit = employee.role === "manipulateur" ? "scanner" : "jour";
           return (
             <li key={employee.id} className="flex items-end gap-2 py-2">
@@ -44,6 +53,24 @@ export function MonthSummaryPanel({ employees, attendance, monthKey, monthLabel,
                     </span>
                   )}
                 </p>
+                {canGetMonthBonus(employee.role) && (
+                  <button
+                    type="button"
+                    onClick={() => setBonusEmployee(employee)}
+                    className={`-ml-0.5 mt-0.5 flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors hover:bg-paper ${
+                      bonus > 0 ? "text-accent" : "text-ink-soft hover:text-ink"
+                    }`}
+                  >
+                    {bonus > 0 ? (
+                      <>Prime +{formatDA(bonus)} DA</>
+                    ) : (
+                      <>
+                        <Plus size={12} strokeWidth={2.4} />
+                        Prime
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
               <span className="mb-1.5 min-w-4 flex-1 border-b border-dotted border-ink-faint/50" />
               <span className={`font-mono text-sm tabular-nums ${total > 0 ? "text-ink" : "text-ink-faint"}`}>
@@ -61,6 +88,20 @@ export function MonthSummaryPanel({ employees, attendance, monthKey, monthLabel,
           {formatDA(grandTotal)} <span className="text-xs font-semibold text-ink-soft">DA</span>
         </span>
       </footer>
+
+      {bonusEmployee && (
+        <BonusModal
+          key={`${monthKey}:${bonusEmployee.id}`}
+          employee={bonusEmployee}
+          monthLabel={monthLabel}
+          amount={bonuses[bonusEmployee.id] ?? 0}
+          onClose={() => setBonusEmployee(null)}
+          onSave={async (amount) => {
+            await onSaveBonus(bonusEmployee.id, amount);
+            setBonusEmployee(null);
+          }}
+        />
+      )}
     </section>
   );
 }

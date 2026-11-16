@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AttendanceDay, AttendanceStore, Employee, Rates } from "@/lib/types";
+import { AttendanceDay, AttendanceStore, BonusStore, Employee, Rates } from "@/lib/types";
 import { formatMonthYear, monthKey as getMonthKey } from "@/lib/dates";
 import { PageHeader } from "./ui/PageHeader";
 import { CalendarMonth } from "./CalendarMonth";
@@ -13,11 +13,13 @@ interface HomeClientProps {
   employees: Employee[];
   initialAttendance: AttendanceStore;
   rates: Rates;
+  initialBonuses: BonusStore;
 }
 
-export function HomeClient({ employees, initialAttendance, rates }: HomeClientProps) {
+export function HomeClient({ employees, initialAttendance, rates, initialBonuses }: HomeClientProps) {
   const [monthDate, setMonthDate] = useState(() => new Date());
   const [attendance, setAttendance] = useState<AttendanceStore>(initialAttendance);
+  const [bonuses, setBonuses] = useState<BonusStore>(initialBonuses);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const monthKey = useMemo(() => getMonthKey(monthDate), [monthDate]);
@@ -45,6 +47,26 @@ export function HomeClient({ employees, initialAttendance, rates }: HomeClientPr
     setSelectedDate(null);
   }
 
+  async function handleSaveBonus(employeeId: string, amount: number) {
+    const res = await fetch("/api/bonuses", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ month: monthKey, employeeId, amount }),
+    });
+    if (!res.ok) {
+      throw new Error("save failed");
+    }
+    setBonuses((prev) => {
+      const month = { ...prev[monthKey] };
+      if (amount > 0) {
+        month[employeeId] = amount;
+      } else {
+        delete month[employeeId];
+      }
+      return { ...prev, [monthKey]: month };
+    });
+  }
+
   return (
     <>
       <PageHeader eyebrow="Calendrier des présences" title={monthLabel} actions={<MonthNav monthDate={monthDate} onChange={setMonthDate} />} />
@@ -66,6 +88,8 @@ export function HomeClient({ employees, initialAttendance, rates }: HomeClientPr
             monthKey={monthKey}
             monthLabel={monthLabel}
             rates={rates}
+            bonuses={bonuses[monthKey] ?? {}}
+            onSaveBonus={handleSaveBonus}
           />
         </div>
       </div>

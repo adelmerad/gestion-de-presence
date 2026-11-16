@@ -1,5 +1,5 @@
 import { Redis } from "@upstash/redis";
-import { AttendanceDay, AttendanceStore, Employee, RateKey, Rates } from "./types";
+import { AttendanceDay, AttendanceStore, BonusStore, Employee, RateKey, Rates } from "./types";
 import { SEED_EMPLOYEES, SEED_RATES } from "./seed";
 import { envValue } from "./env";
 
@@ -11,6 +11,7 @@ const KEY_EMPLOYEES = "employees"; // hash id -> Employee (JSON)
 const KEY_EMPLOYEE_ORDER = "employees:order"; // liste des ids, ordre d'ajout
 const KEY_ATTENDANCE = "attendance"; // hash date ISO -> AttendanceDay (JSON)
 const KEY_RATES = "rates"; // hash rôle -> montant
+const KEY_BONUSES = "bonuses"; // hash "YYYY-MM:idEmployé" -> montant
 const KEY_SEEDED = "seeded";
 
 const url = () => envValue("UPSTASH_REDIS_REST_URL", "KV_REST_API_URL");
@@ -104,6 +105,28 @@ export async function setAttendanceDay(dateISO: string, entries: AttendanceDay):
     await redis().hset(KEY_ATTENDANCE, { [dateISO]: JSON.stringify(entries) });
   }
   return entries;
+}
+
+export async function readBonuses(): Promise<BonusStore> {
+  const all = await readHash(KEY_BONUSES);
+  const store: BonusStore = {};
+  for (const [field, raw] of Object.entries(all)) {
+    // Champ "YYYY-MM:idEmployé": le mois fait toujours 7 caractères.
+    const month = field.slice(0, 7);
+    const employeeId = field.slice(8);
+    (store[month] ??= {})[employeeId] = Number(raw);
+  }
+  return store;
+}
+
+/** Une prime par champ (mois + employé): deux saisies simultanées ne s'écrasent pas. 0 = retirer. */
+export async function setBonus(monthKey: string, employeeId: string, amount: number): Promise<void> {
+  const field = `${monthKey}:${employeeId}`;
+  if (amount > 0) {
+    await redis().hset(KEY_BONUSES, { [field]: String(amount) });
+  } else {
+    await redis().hdel(KEY_BONUSES, field);
+  }
 }
 
 export async function readRates(): Promise<Rates> {
