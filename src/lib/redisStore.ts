@@ -129,6 +129,26 @@ export async function setBonus(monthKey: string, employeeId: string, amount: num
   }
 }
 
+const loginKey = (ip: string) => `login:attempts:${ip}`;
+
+/** Compte un essai de connexion. Le compteur s'efface tout seul après `windowSeconds`. */
+export async function countLoginAttempt(
+  ip: string,
+  windowSeconds: number,
+): Promise<{ count: number; secondsLeft: number }> {
+  const [, count, ttl] = await redis()
+    .multi()
+    .set(loginKey(ip), "0", { nx: true, ex: windowSeconds })
+    .incr(loginKey(ip))
+    .ttl(loginKey(ip))
+    .exec();
+  return { count: Number(count), secondsLeft: Number(ttl) };
+}
+
+export async function resetLoginAttempts(ip: string): Promise<void> {
+  await redis().del(loginKey(ip));
+}
+
 export async function readRates(): Promise<Rates> {
   await ensureSeed();
   const all = await readHash(KEY_RATES);

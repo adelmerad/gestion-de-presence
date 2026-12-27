@@ -10,6 +10,11 @@ const readJson = async (name) => JSON.parse(await fs.readFile(`data/${name}.json
 const employees = await readJson("employees");
 const attendance = await readJson("attendance");
 const rates = await readJson("rates");
+// Ce fichier n'existe que si une prime a déjà été saisie.
+const bonuses = await readJson("bonuses").catch((err) => {
+  if (err.code === "ENOENT") return null;
+  throw err;
+});
 
 if (!force && (await redis.hlen("attendance")) > 0) {
   console.error("La base en ligne contient déjà des présences. Relancez avec --force pour les remplacer.");
@@ -26,9 +31,17 @@ for (const [date, day] of Object.entries(attendance)) {
   tx.hset("attendance", { [date]: JSON.stringify(day) });
 }
 tx.hset("rates", rates);
+if (bonuses) {
+  tx.del("bonuses");
+  for (const [month, amounts] of Object.entries(bonuses)) {
+    for (const [id, amount] of Object.entries(amounts)) {
+      tx.hset("bonuses", { [`${month}:${id}`]: String(amount) });
+    }
+  }
+}
 tx.set("seeded", "1");
 await tx.exec();
 
 console.log(
-  `Terminé: ${employees.length} employés, ${Object.keys(attendance).length} jours de présence, tarifs copiés.`,
+  `Terminé: ${employees.length} employés, ${Object.keys(attendance).length} jours de présence, tarifs${bonuses ? " et primes" : ""} copiés.`,
 );

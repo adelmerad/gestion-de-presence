@@ -4,7 +4,7 @@ import { readEmployees, setBonus } from "@/lib/db";
 import { canGetMonthBonus } from "@/lib/types";
 
 const putSchema = z.object({
-  month: z.string().regex(/^\d{4}-\d{2}$/, "Mois invalide"),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mois invalide"),
   employeeId: z.string().min(1),
   // 0 = retirer la prime.
   amount: z.number().int().min(0),

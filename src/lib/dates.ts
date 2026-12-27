@@ -34,6 +34,11 @@ export function parseISO(dateISO: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** Vrai seulement pour un jour qui existe, au format "YYYY-MM-DD" (pas "2026-13-45"). */
+export function isValidISODate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && toISODate(parseISO(value)) === value;
+}
+
 export function monthKey(date: Date): string {
   return format(date, "yyyy-MM");
 }

@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { setAttendanceDay } from "@/lib/db";
-import { isFridayISO } from "@/lib/dates";
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+import { readAttendance, readEmployees, setAttendanceDay } from "@/lib/db";
+import { isFridayISO, isValidISODate } from "@/lib/dates";
 
 const putSchema = z.object({
   entries: z.record(z.string(), z.union([z.literal(true), z.number().int().min(0)])),
@@ -12,7 +10,7 @@ const putSchema = z.object({
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ date: string }> }) {
   const { date } = await params;
 
-  if (!DATE_RE.test(date)) {
+  if (!isValidISODate(date)) {
     return NextResponse.json({ error: "Date invalide" }, { status: 400 });
   }
   if (isFridayISO(date)) {
@@ -30,6 +28,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   for (const [employeeId, value] of Object.entries(parsed.data.entries)) {
     if (value === true || value > 0) {
       cleanedEntries[employeeId] = value;
+    }
+  }
+
+  const known = new Set((await readEmployees()).map((e) => e.id));
+  const unknown = Object.keys(cleanedEntries).filter((id) => !known.has(id));
+  if (unknown.length > 0) {
+    // Un id déjà enregistré ce jour-là est accepté, pour ne pas bloquer la modification d'un ancien jour.
+    const saved = (await readAttendance())[date] ?? {};
+    if (unknown.some((id) => saved[id] === undefined)) {
+      return NextResponse.json({ error: "Employé introuvable" }, { status: 400 });
     }
   }
 

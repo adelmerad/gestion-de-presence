@@ -12,11 +12,13 @@ Pensée d'abord pour le téléphone, elle s'utilise depuis n'importe où, à plu
   - à la journée de présence, selon le rôle ;
   - à l'acte (nombre d'examens réalisés dans la journée) pour les postes payés au rendement ;
   - avec un bonus par examen quand un membre du personnel payé à la journée réalise aussi des examens ;
-  - au montant libre, saisi chaque jour, pour les remplacements.
+  - au montant libre, saisi chaque jour, pour les remplacements ;
+  - au salaire mensuel fixe, quelle que soit la présence.
+- **Prime du mois** : montant libre ajouté au total d'un(e) technicien(ne) ou réceptionniste pour un mois donné.
 - **Fiche de paie du mois** : total par employé et total général, recalculés à chaque saisie.
 - **Gestion de l'équipe** : ajout, modification et désactivation des employés. Un employé désactivé disparaît du calendrier mais son historique de paie est conservé.
-- **Tarifs réglables** : le montant journalier ou par acte de chaque rôle, ainsi que le bonus par examen, se règlent depuis l'interface.
-- **Accès protégé** par mot de passe, avec session persistante sur chaque appareil.
+- **Tarifs réglables** : le montant journalier ou par acte de chaque rôle, ainsi que le bonus par examen, se règlent depuis l'interface. Le calcul utilise toujours les réglages actuels : changer un tarif, un rôle ou un salaire fixe modifie aussi les totaux des mois passés.
+- **Accès protégé** par mot de passe, avec session persistante sur chaque appareil. Après 3 essais, la connexion est bloquée pour cette adresse IP jusqu'à la fin des 10 minutes.
 - **Interface adaptée au téléphone** : navigation par onglets, fenêtres de saisie en panneau bas, cibles tactiles larges.
 
 ## Stack technique
@@ -35,7 +37,7 @@ Pensée d'abord pour le téléphone, elle s'utilise depuis n'importe où, à plu
 src/
 ├── app/
 │   ├── (app)/            Pages protégées : calendrier, employés, tarifs
-│   ├── api/              Routes REST : présences, employés, tarifs, diagnostic
+│   ├── api/              Routes REST : présences, employés, tarifs, primes, diagnostic
 │   ├── login/            Page de connexion et actions serveur (connexion / déconnexion)
 │   └── globals.css       Palette de couleurs et thème (variables CSS)
 ├── components/           Composants d'interface (calendrier, fiche de paie, formulaires)
@@ -44,11 +46,12 @@ src/
 │   ├── db.ts             Accès aux données : choisit Redis ou fichiers JSON
 │   ├── redisStore.ts     Stockage Upstash Redis
 │   ├── payroll.ts        Calcul de la paie (journalier, mensuel)
-│   └── auth.ts           Session par mot de passe
+│   ├── auth.ts           Session par mot de passe
+│   └── loginLimit.ts     Limite d'essais de connexion
 └── proxy.ts              Contrôle d'accès sur toutes les pages et API
 ```
 
-**Stockage.** En production, chaque employé, chaque jour de présence et chaque tarif est un champ distinct d'un hash Redis : chaque écriture ne touche que sa propre donnée, ce qui évite qu'une saisie faite sur un appareil en écrase une autre faite au même moment sur un autre. Sans configuration Redis, l'application bascule sur des fichiers JSON locaux (dossier `data/`, non versionné), pratique pour le développement.
+**Stockage.** En production, chaque employé, chaque jour de présence et chaque tarif est un champ distinct d'un hash Redis : deux saisies sur des jours ou des employés différents ne s'écrasent pas. Pour un même jour, la dernière saisie enregistrée remplace la précédente : l'application est prévue pour qu'une seule personne remplisse les présences. Sans configuration Redis, l'application bascule sur des fichiers JSON locaux (dossier `data/`, non versionné), pratique pour le développement.
 
 **Sécurité.** Toutes les pages et routes API passent par `proxy.ts`, qui exige un cookie de session valide (`httpOnly`, `secure`). Ce cookie est dérivé du mot de passe : changer le mot de passe déconnecte immédiatement tous les appareils.
 
@@ -68,7 +71,7 @@ Après toute modification d'une variable dans Vercel, un nouveau déploiement es
 
 ## Développement
 
-Prérequis : Node.js 18 ou plus récent.
+Prérequis : Node.js 20.9 ou plus récent.
 
 ```bash
 npm install     # installer les dépendances
@@ -79,7 +82,7 @@ npm run lint    # vérification du code
 
 > **Attention :** si `.env.local` contient les variables Upstash, l'application lancée en développement lit et modifie les **données de production**. Pour travailler sur des données de test, retirez ou renommez ce fichier : les fichiers JSON du dossier `data/` sont alors utilisés.
 
-Pour importer le contenu du dossier `data/` dans la base Redis (refusé si la base contient déjà des présences, sauf avec `--force`, qui les remplace) :
+Pour importer le contenu du dossier `data/` (employés, présences, tarifs et primes) dans la base Redis (refusé si la base contient déjà des présences, sauf avec `--force`, qui les remplace) :
 
 ```bash
 node --env-file=.env.local scripts/migrate-to-redis.mjs
