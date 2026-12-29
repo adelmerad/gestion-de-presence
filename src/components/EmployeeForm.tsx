@@ -1,7 +1,7 @@
 "use client";
 
 import { ReactNode, useState } from "react";
-import { canDoBonusScans, canHaveFixedSalary, Employee, EmployeeFields, Role, ROLES } from "@/lib/types";
+import { canDoBonusScans, canHaveDailyRate, canHaveFixedSalary, Employee, EmployeeFields, Role, ROLES } from "@/lib/types";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
 import { Select } from "./ui/Select";
@@ -56,16 +56,51 @@ function OptionRow({
   );
 }
 
+/** Montant en DA (chiffres uniquement). */
+function AmountField({
+  label,
+  ariaLabel,
+  value,
+  onChange,
+}: {
+  label: string;
+  ariaLabel: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <span className="text-[13px] font-semibold text-ink">{label}</span>
+      <span className="flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-3 focus-within:border-accent">
+        <input
+          type="text"
+          inputMode="numeric"
+          placeholder="0"
+          value={value}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 8))}
+          className="w-28 bg-transparent text-right font-mono text-base font-semibold tabular-nums text-ink outline-none placeholder:text-ink-faint"
+          aria-label={ariaLabel}
+        />
+        <span className="font-mono text-xs font-semibold text-ink-soft">DA</span>
+      </span>
+    </label>
+  );
+}
+
 export function EmployeeForm({ employee, onClose, onSubmit }: EmployeeFormProps) {
   const [name, setName] = useState(employee?.name ?? "");
   const [role, setRole] = useState<Role>(employee?.role ?? "technicien");
   const [fixed, setFixed] = useState(Boolean(employee?.monthlySalary));
   const [salary, setSalary] = useState(employee?.monthlySalary ? String(employee.monthlySalary) : "");
+  const [customRate, setCustomRate] = useState(Boolean(employee?.dailyRate));
+  const [dailyRate, setDailyRate] = useState(employee?.dailyRate ? String(employee.dailyRate) : "");
   const [doesScans, setDoesScans] = useState(employee?.doesScans ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const salaryAllowed = canHaveFixedSalary(role);
+  // Le salaire fixe remplace le calcul à la journée: pas de tarif par jour dans ce cas.
+  const dailyRateAllowed = canHaveDailyRate(role) && !fixed;
   const scansAllowed = canDoBonusScans(role);
 
   async function handleSubmit() {
@@ -78,10 +113,15 @@ export function EmployeeForm({ employee, onClose, onSubmit }: EmployeeFormProps)
       setError("Indiquez le montant du salaire mensuel.");
       return;
     }
+    const ownDailyRate = dailyRateAllowed && customRate ? Number(dailyRate) : null;
+    if (ownDailyRate !== null && !(ownDailyRate > 0)) {
+      setError("Indiquez le montant par jour.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ name: name.trim(), role, monthlySalary, doesScans: scansAllowed && doesScans });
+      await onSubmit({ name: name.trim(), role, monthlySalary, dailyRate: ownDailyRate, doesScans: scansAllowed && doesScans });
     } catch {
       setError("Échec de l'enregistrement. Réessayez.");
       setSaving(false);
@@ -143,24 +183,33 @@ export function EmployeeForm({ employee, onClose, onSubmit }: EmployeeFormProps)
                 title="Salaire mensuel fixe"
                 hint="Le même montant chaque mois, quelle que soit la présence."
               >
-                <label className="flex items-center justify-between gap-3">
-                  <span className="text-[13px] font-semibold text-ink">Montant par mois</span>
-                  <span className="flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-3 focus-within:border-accent">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="0"
-                      value={salary}
-                      onChange={(e) => {
-                        setSalary(e.target.value.replace(/\D/g, "").slice(0, 8));
-                        setError(null);
-                      }}
-                      className="w-28 bg-transparent text-right font-mono text-base font-semibold tabular-nums text-ink outline-none placeholder:text-ink-faint"
-                      aria-label="Salaire mensuel en DA"
-                    />
-                    <span className="font-mono text-xs font-semibold text-ink-soft">DA</span>
-                  </span>
-                </label>
+                <AmountField
+                  label="Montant par mois"
+                  ariaLabel="Salaire mensuel en DA"
+                  value={salary}
+                  onChange={(v) => {
+                    setSalary(v);
+                    setError(null);
+                  }}
+                />
+              </OptionRow>
+            )}
+            {dailyRateAllowed && (
+              <OptionRow
+                checked={customRate}
+                onChange={setCustomRate}
+                title="Tarif par jour personnalisé"
+                hint="Remplace le tarif du rôle pour cet employé, y compris pour les mois passés."
+              >
+                <AmountField
+                  label="Montant par jour"
+                  ariaLabel="Tarif par jour en DA"
+                  value={dailyRate}
+                  onChange={(v) => {
+                    setDailyRate(v);
+                    setError(null);
+                  }}
+                />
               </OptionRow>
             )}
             {scansAllowed && (

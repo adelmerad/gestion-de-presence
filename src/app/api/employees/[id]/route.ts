@@ -8,6 +8,7 @@ const patchSchema = z.object({
   role: z.enum(ROLES).optional(),
   active: z.boolean().optional(),
   monthlySalary: z.number().int().min(1).nullable().optional(),
+  dailyRate: z.number().int().min(1).nullable().optional(),
   doesScans: z.boolean().optional(),
 });
 

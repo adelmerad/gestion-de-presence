@@ -14,12 +14,15 @@ export function dailyPay(employee: Employee, value: AttendanceValue | undefined,
       return typeof value === "number" ? value : 0; // montant saisi à la main
     case "manipulateur":
       return typeof value === "number" ? value * rates.manipulateur : 0;
-    default:
+    default: {
+      // Tarif propre à l'employé s'il en a un, sinon celui de son rôle.
+      const dayRate = employee.dailyRate ?? rates[role];
       // Présent (true), ou présent avec des scanners en plus (nombre).
       if (typeof value === "number") {
-        return canDoBonusScans(role) ? rates[role] + value * rates.scanBonus : rates[role];
+        return canDoBonusScans(role) ? dayRate + value * rates.scanBonus : dayRate;
       }
-      return rates[role];
+      return dayRate;
+    }
   }
 }
 

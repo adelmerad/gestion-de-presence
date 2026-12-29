@@ -25,15 +25,21 @@ export interface Employee {
   active: boolean;
   /** Salaire mensuel fixe en DA: remplace le calcul à la journée. Absent ou null = payé à la journée. */
   monthlySalary?: number | null;
+  /** Tarif par jour en DA propre à l'employé. Absent ou null = tarif de son rôle (page Tarifs). */
+  dailyRate?: number | null;
   /** Fait aussi des scanners (bonus par scanner), pour les rôles de SCAN_BONUS_ROLES. */
   doesScans?: boolean;
 }
 
 /** Champs modifiables depuis le formulaire employé. */
-export type EmployeeFields = Pick<Employee, "name" | "role" | "monthlySalary" | "doesScans">;
+export type EmployeeFields = Pick<Employee, "name" | "role" | "monthlySalary" | "dailyRate" | "doesScans">;
 
 /** Le salaire fixe ne concerne pas les médecins (montant du jour ou non payé). */
 export const canHaveFixedSalary = (role: Role) => !DOCTOR_ROLES.includes(role);
+
+/** Rôles payés à la journée: un employé peut y avoir son propre tarif par jour. */
+export const DAILY_RATE_ROLES: Role[] = ["technicien", "receptionniste", "manipulateur_jour", "menage"];
+export const canHaveDailyRate = (role: Role) => DAILY_RATE_ROLES.includes(role);
 
 /**
  * Valeur d'un employé pour un jour (clé absente = absent):

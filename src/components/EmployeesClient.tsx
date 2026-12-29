@@ -98,10 +98,11 @@ export function EmployeesClient({ initialEmployees }: EmployeesClientProps) {
                 <Avatar employee={emp} />
                 <div className="min-w-0">
                   <p className="truncate text-[15px] font-semibold text-ink">{emp.name}</p>
-                  {(emp.monthlySalary || emp.doesScans) && (
+                  {(emp.monthlySalary || emp.dailyRate || emp.doesScans) && (
                     <p className="truncate font-mono text-[11px] text-ink-soft">
                       {emp.monthlySalary ? `Fixe · ${emp.monthlySalary.toLocaleString("fr-FR")} DA/mois` : ""}
-                      {emp.monthlySalary && emp.doesScans ? " · " : ""}
+                      {!emp.monthlySalary && emp.dailyRate ? `${emp.dailyRate.toLocaleString("fr-FR")} DA/jour` : ""}
+                      {(emp.monthlySalary || emp.dailyRate) && emp.doesScans ? " · " : ""}
                       {emp.doesScans && <span className="text-manip">+ scanners</span>}
                     </p>
                   )}
