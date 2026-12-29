@@ -13,7 +13,7 @@ Pensée d'abord pour le téléphone, elle s'utilise depuis n'importe où, à plu
   - à l'acte (nombre d'examens réalisés dans la journée) pour les postes payés au rendement ;
   - avec un bonus par examen quand un membre du personnel payé à la journée réalise aussi des examens ;
   - au montant libre, saisi chaque jour, pour les remplacements ;
-  - au salaire mensuel fixe, quelle que soit la présence.
+  - au salaire mensuel fixe, quelle que soit la présence, à partir du mois choisi (par défaut mai 2026, premier mois payé avec l'application).
 - **Prime du mois** : montant libre ajouté au total d'un(e) technicien(ne) ou réceptionniste pour un mois donné.
 - **Fiche de paie du mois** : total par employé et total général, recalculés à chaque saisie.
 - **Clôture du mois** : fige la fiche de paie avec les tarifs, rôles, salaires et primes du moment, et verrouille les présences et les primes du mois. Un mois clôturé peut être rouvert après confirmation ; il est alors recalculé avec les réglages actuels.

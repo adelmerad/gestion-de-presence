@@ -1,4 +1,10 @@
-import { AttendanceStore, AttendanceValue, canDoBonusScans, Employee, Rates } from "./types";
+import { APP_START_MONTH, AttendanceStore, AttendanceValue, canDoBonusScans, Employee, Rates } from "./types";
+
+/** L'employé tel qu'il est payé ce mois-là: avant le début de son salaire fixe, il est payé à la journée. */
+export function employeeForMonth(employee: Employee, monthKey: string): Employee {
+  if (!employee.monthlySalary || monthKey >= (employee.fixedSalaryFrom ?? APP_START_MONTH)) return employee;
+  return { ...employee, monthlySalary: null };
+}
 
 export function dailyPay(employee: Employee, value: AttendanceValue | undefined, rates: Rates): number {
   if (value === undefined) return 0;
@@ -75,7 +81,7 @@ export function monthlyTotals(
 ): MonthTotals {
   const datesInMonth = Object.keys(store).filter((d) => d.startsWith(monthKey));
 
-  const relevantEmployees = employees.filter((emp) => {
+  const relevantEmployees = employees.map((emp) => employeeForMonth(emp, monthKey)).filter((emp) => {
     if (emp.role === "chef") return false;
     if (emp.active || bonuses[emp.id]) return true;
     return datesInMonth.some((date) => store[date][emp.id] !== undefined);
@@ -100,6 +106,7 @@ export function monthlyTotals(
   return { perEmployee, grandTotal };
 }
 
+/** Total d'un jour. `employees`: déjà passés par employeeForMonth. */
 export function dayTotal(employees: Employee[], dayEntries: Record<string, AttendanceValue>, rates: Rates): number {
   return employees.reduce((sum, emp) => sum + dailyPay(emp, dayEntries[emp.id], rates), 0);
 }

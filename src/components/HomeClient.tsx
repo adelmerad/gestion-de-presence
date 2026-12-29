@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { AttendanceDay, AttendanceStore, BonusStore, ClosureStore, Employee, MonthClosure, Rates } from "@/lib/types";
 import { currentMonthKey, formatMonthYear, monthKey as getMonthKey } from "@/lib/dates";
+import { employeeForMonth } from "@/lib/payroll";
 import { PageHeader } from "./ui/PageHeader";
 import { CalendarMonth } from "./CalendarMonth";
 import { MonthNav } from "./MonthNav";
@@ -34,7 +35,10 @@ export function HomeClient({ employees, initialAttendance, rates, initialBonuses
   const monthLabel = formatMonthYear(monthDate);
 
   // Un mois clôturé garde les employés et tarifs du jour de sa clôture.
-  const settingsFor = (month: string) => closures[month] ?? { employees, rates };
+  const settingsFor = (month: string) => {
+    const settings = closures[month] ?? { employees, rates };
+    return { rates: settings.rates, employees: settings.employees.map((e) => employeeForMonth(e, month)) };
+  };
   const closure = closures[monthKey];
   const shown = settingsFor(monthKey);
 

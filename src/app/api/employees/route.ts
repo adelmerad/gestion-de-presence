@@ -8,6 +8,7 @@ const createSchema = z.object({
   name: z.string().trim().min(1, "Le nom est requis"),
   role: z.enum(ROLES),
   monthlySalary: z.number().int().min(1).nullable().optional(),
+  fixedSalaryFrom: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mois invalide").nullable().optional(),
   dailyRate: z.number().int().min(1).nullable().optional(),
   doesScans: z.boolean().optional(),
 });

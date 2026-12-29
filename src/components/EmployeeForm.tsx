@@ -1,7 +1,8 @@
 "use client";
 
 import { ReactNode, useState } from "react";
-import { canDoBonusScans, canHaveDailyRate, canHaveFixedSalary, Employee, EmployeeFields, Role, ROLES } from "@/lib/types";
+import { APP_START_MONTH, canDoBonusScans, canHaveDailyRate, canHaveFixedSalary, Employee, EmployeeFields, Role, ROLES } from "@/lib/types";
+import { addMonths, currentMonthKey, formatMonthYear, monthKey, monthRange, parseISO } from "@/lib/dates";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
 import { Select } from "./ui/Select";
@@ -92,6 +93,10 @@ export function EmployeeForm({ employee, onClose, onSubmit }: EmployeeFormProps)
   const [role, setRole] = useState<Role>(employee?.role ?? "technicien");
   const [fixed, setFixed] = useState(Boolean(employee?.monthlySalary));
   const [salary, setSalary] = useState(employee?.monthlySalary ? String(employee.monthlySalary) : "");
+  // Salarié déjà enregistré sans date: début de l'application. Nouveau salaire fixe: mois en cours.
+  const [salaryFrom, setSalaryFrom] = useState(
+    employee?.monthlySalary ? (employee.fixedSalaryFrom ?? APP_START_MONTH) : currentMonthKey(),
+  );
   const [customRate, setCustomRate] = useState(Boolean(employee?.dailyRate));
   const [dailyRate, setDailyRate] = useState(employee?.dailyRate ? String(employee.dailyRate) : "");
   const [doesScans, setDoesScans] = useState(employee?.doesScans ?? false);
@@ -102,6 +107,13 @@ export function EmployeeForm({ employee, onClose, onSubmit }: EmployeeFormProps)
   // Le salaire fixe remplace le calcul à la journée: pas de tarif par jour dans ce cas.
   const dailyRateAllowed = canHaveDailyRate(role) && !fixed;
   const scansAllowed = canDoBonusScans(role);
+
+  // Du début de l'application au mois prochain, le plus récent en premier.
+  const nextMonth = monthKey(addMonths(parseISO(`${currentMonthKey()}-01`), 1));
+  const lastMonth = salaryFrom > nextMonth ? salaryFrom : nextMonth;
+  const startOptions = monthRange(APP_START_MONTH, lastMonth)
+    .reverse()
+    .map((m) => ({ value: m, label: formatMonthYear(parseISO(`${m}-01`)) }));
 
   async function handleSubmit() {
     if (!name.trim()) {
@@ -121,7 +133,14 @@ export function EmployeeForm({ employee, onClose, onSubmit }: EmployeeFormProps)
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ name: name.trim(), role, monthlySalary, dailyRate: ownDailyRate, doesScans: scansAllowed && doesScans });
+      await onSubmit({
+        name: name.trim(),
+        role,
+        monthlySalary,
+        fixedSalaryFrom: monthlySalary ? salaryFrom : null,
+        dailyRate: ownDailyRate,
+        doesScans: scansAllowed && doesScans,
+      });
     } catch {
       setError("Échec de l'enregistrement. Réessayez.");
       setSaving(false);
@@ -192,6 +211,11 @@ export function EmployeeForm({ employee, onClose, onSubmit }: EmployeeFormProps)
                     setError(null);
                   }}
                 />
+                <div className="mt-2.5 flex flex-col gap-1.5">
+                  <span className="text-[13px] font-semibold text-ink">Payé à partir de</span>
+                  <Select label="Premier mois du salaire fixe" value={salaryFrom} onChange={setSalaryFrom} options={startOptions} />
+                  <p className="text-xs text-ink-soft">Avant ce mois, seuls les jours de présence sont payés.</p>
+                </div>
               </OptionRow>
             )}
             {dailyRateAllowed && (

@@ -48,6 +48,13 @@ export function currentMonthKey(): string {
   return new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 7);
 }
 
+/** Tous les mois de `from` à `to` compris, au format "YYYY-MM". */
+export function monthRange(from: string, to: string): string[] {
+  const months: string[] = [];
+  for (let date = parseISO(`${from}-01`); monthKey(date) <= to; date = addMonths(date, 1)) months.push(monthKey(date));
+  return months;
+}
+
 export interface MonthGrid {
   weeks: Date[][];
   monthDate: Date;

@@ -18,6 +18,9 @@ export const canDoBonusScans = (role: Role) => SCAN_BONUS_ROLES.includes(role);
 export const MONTH_BONUS_ROLES: Role[] = ["technicien", "receptionniste"];
 export const canGetMonthBonus = (role: Role) => MONTH_BONUS_ROLES.includes(role);
 
+/** Premier mois payé avec l'application: aucun salaire fixe n'est compté avant. */
+export const APP_START_MONTH = "2026-05";
+
 export interface Employee {
   id: string;
   name: string;
@@ -25,6 +28,8 @@ export interface Employee {
   active: boolean;
   /** Salaire mensuel fixe en DA: remplace le calcul à la journée. Absent ou null = payé à la journée. */
   monthlySalary?: number | null;
+  /** Premier mois payé au salaire fixe, "YYYY-MM". Absent ou null = APP_START_MONTH. */
+  fixedSalaryFrom?: string | null;
   /** Tarif par jour en DA propre à l'employé. Absent ou null = tarif de son rôle (page Tarifs). */
   dailyRate?: number | null;
   /** Fait aussi des scanners (bonus par scanner), pour les rôles de SCAN_BONUS_ROLES. */
@@ -32,7 +37,7 @@ export interface Employee {
 }
 
 /** Champs modifiables depuis le formulaire employé. */
-export type EmployeeFields = Pick<Employee, "name" | "role" | "monthlySalary" | "dailyRate" | "doesScans">;
+export type EmployeeFields = Pick<Employee, "name" | "role" | "monthlySalary" | "fixedSalaryFrom" | "dailyRate" | "doesScans">;
 
 /** Le salaire fixe ne concerne pas les médecins (montant du jour ou non payé). */
 export const canHaveFixedSalary = (role: Role) => !DOCTOR_ROLES.includes(role);
