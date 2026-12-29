@@ -68,7 +68,7 @@ export function RatesClient({ initialRates }: RatesClientProps) {
 
       <p className="mb-5 max-w-xl text-sm leading-relaxed text-ink-soft">
         Montant versé à chaque employé selon son rôle. Une modification s&apos;applique à tous les calculs, y compris les
-        mois passés. Les médecins remplaçants n&apos;ont pas de tarif : leur montant est saisi chaque jour dans le
+        mois passés non clôturés. Les médecins remplaçants n&apos;ont pas de tarif : leur montant est saisi chaque jour dans le
         calendrier.
       </p>
 

@@ -1,6 +1,6 @@
 import fs from "fs/promises";
 import path from "path";
-import { AttendanceDay, AttendanceStore, BonusStore, Employee, Rates } from "./types";
+import { AttendanceDay, AttendanceStore, BonusStore, ClosureStore, Employee, MonthClosure, Rates } from "./types";
 import { SEED_EMPLOYEES, SEED_RATES } from "./seed";
 import * as redisStore from "./redisStore";
 
@@ -13,6 +13,7 @@ const EMPLOYEES_FILE = path.join(DATA_DIR, "employees.json");
 const ATTENDANCE_FILE = path.join(DATA_DIR, "attendance.json");
 const RATES_FILE = path.join(DATA_DIR, "rates.json");
 const BONUSES_FILE = path.join(DATA_DIR, "bonuses.json");
+const CLOSURES_FILE = path.join(DATA_DIR, "closures.json");
 
 // Chaîne toutes les opérations (lecture + modification + écriture) par fichier.
 // Indispensable: si on ne sérialisait que l'écriture, deux requêtes lancées
@@ -164,6 +165,35 @@ export async function setBonus(monthKey: string, employeeId: string, amount: num
     }
     const next = { ...current, [monthKey]: month };
     if (Object.keys(month).length === 0) delete next[monthKey];
+    return next;
+  });
+}
+
+export async function readClosures(): Promise<ClosureStore> {
+  if (remote) return redisStore.readClosures();
+  await ensureSeed();
+  return readJson<ClosureStore>(CLOSURES_FILE, {});
+}
+
+/** Clôture un mois. Renvoie false s'il l'était déjà (la première copie est gardée). */
+export async function addClosure(monthKey: string, closure: MonthClosure): Promise<boolean> {
+  if (remote) return redisStore.addClosure(monthKey, closure);
+  await ensureSeed();
+  let added = false;
+  await mutateJson(CLOSURES_FILE, {} as ClosureStore, (current) => {
+    if (current[monthKey]) return current;
+    added = true;
+    return { ...current, [monthKey]: closure };
+  });
+  return added;
+}
+
+export async function removeClosure(monthKey: string): Promise<void> {
+  if (remote) return redisStore.removeClosure(monthKey);
+  await ensureSeed();
+  await mutateJson(CLOSURES_FILE, {} as ClosureStore, (current) => {
+    const next = { ...current };
+    delete next[monthKey];
     return next;
   });
 }

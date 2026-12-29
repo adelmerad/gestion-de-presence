@@ -15,6 +15,11 @@ const bonuses = await readJson("bonuses").catch((err) => {
   if (err.code === "ENOENT") return null;
   throw err;
 });
+// Idem pour les mois clôturés.
+const closures = await readJson("closures").catch((err) => {
+  if (err.code === "ENOENT") return null;
+  throw err;
+});
 
 if (!force && (await redis.hlen("attendance")) > 0) {
   console.error("La base en ligne contient déjà des présences. Relancez avec --force pour les remplacer.");
@@ -37,6 +42,12 @@ if (bonuses) {
     for (const [id, amount] of Object.entries(amounts)) {
       tx.hset("bonuses", { [`${month}:${id}`]: String(amount) });
     }
+  }
+}
+if (closures) {
+  tx.del("closures");
+  for (const [month, closure] of Object.entries(closures)) {
+    tx.hset("closures", { [month]: JSON.stringify(closure) });
   }
 }
 tx.set("seeded", "1");

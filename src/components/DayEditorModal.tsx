@@ -16,6 +16,8 @@ interface DayEditorModalProps {
   employees: Employee[];
   entries: AttendanceDay;
   rates: Rates;
+  /** Mois clôturé: on consulte seulement. */
+  readOnly: boolean;
   onClose: () => void;
   onSave: (dateISO: string, entries: AttendanceDay) => Promise<void>;
 }
@@ -34,7 +36,7 @@ function Identity({ employee, dimmed, subtitle }: { employee: Employee; dimmed: 
   );
 }
 
-export function DayEditorModal({ dateISO, employees, entries, rates, onClose, onSave }: DayEditorModalProps) {
+export function DayEditorModal({ dateISO, employees, entries, rates, readOnly, onClose, onSave }: DayEditorModalProps) {
   const [draft, setDraft] = useState<AttendanceDay>(entries);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +79,8 @@ export function DayEditorModal({ dateISO, employees, entries, rates, onClose, on
     setError(null);
     try {
       await onSave(dateISO, draft);
-    } catch {
-      setError("Échec de l'enregistrement. Réessayez.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Échec de l'enregistrement. Réessayez.");
     } finally {
       setSaving(false);
     }
@@ -97,139 +99,149 @@ export function DayEditorModal({ dateISO, employees, entries, rates, onClose, on
             <span className="font-mono text-base font-bold tabular-nums text-accent">{total.toLocaleString("fr-FR")} DA</span>
           </div>
           <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Annuler
+            {readOnly ? "Fermer" : "Annuler"}
           </Button>
-          <Button variant="primary" onClick={handleSave} disabled={saving}>
-            {saving ? "Enregistrement…" : "Enregistrer"}
-          </Button>
+          {!readOnly && (
+            <Button variant="primary" onClick={handleSave} disabled={saving}>
+              {saving ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+          )}
         </>
       }
     >
-      {doctors.length > 0 && (
-        <section className="-mx-2 mb-3 border-b border-dashed border-line pb-3">
-          <h3 className={SECTION_TITLE}>Médecin du jour</h3>
-          <ul role="radiogroup" aria-label="Médecin du jour" className="flex flex-col">
-            {doctors.map((doc) => {
-              const value = draft[doc.id];
-              const selected = value !== undefined;
-              return (
-                <li key={doc.id} className={`rounded-md transition-colors ${selected ? "bg-doc-wash/60" : ""}`}>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => chooseDoctor(doc)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors ${
-                      selected ? "" : "hover:bg-paper/70"
-                    }`}
-                  >
-                    <Identity
-                      employee={doc}
-                      dimmed={!selected}
-                      subtitle={doc.role === "chef" ? "Médecin chef · non compté dans la paie" : "Remplaçant · montant du jour"}
-                    />
-                    <span
-                      aria-hidden
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                        selected ? "border-accent bg-accent text-white" : "border-line"
+      {readOnly && (
+        <p className="mb-3 rounded-md bg-paper px-3 py-2 text-sm font-medium text-ink-soft">
+          Ce mois est clôturé. Pour le modifier, rouvrez-le depuis la fiche de paie.
+        </p>
+      )}
+      {/* fieldset désactivé = tous les boutons et champs de la fenêtre le sont aussi. */}
+      <fieldset disabled={readOnly} className="min-w-0">
+        {doctors.length > 0 && (
+          <section className="-mx-2 mb-3 border-b border-dashed border-line pb-3">
+            <h3 className={SECTION_TITLE}>Médecin du jour</h3>
+            <ul role="radiogroup" aria-label="Médecin du jour" className="flex flex-col">
+              {doctors.map((doc) => {
+                const value = draft[doc.id];
+                const selected = value !== undefined;
+                return (
+                  <li key={doc.id} className={`rounded-md transition-colors ${selected ? "bg-doc-wash/60" : ""}`}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => chooseDoctor(doc)}
+                      className={`flex w-full items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors ${
+                        selected ? "" : "hover:bg-paper/70"
                       }`}
                     >
-                      {selected && <Check size={14} strokeWidth={3} />}
-                    </span>
-                  </button>
-                  {selected && doc.role === "medecin" && (
-                    <label className="flex items-center justify-between gap-3 px-2 pb-3 pl-14">
-                      <span className="text-[13px] font-semibold text-ink">Montant du jour</span>
-                      <span className="flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-3 focus-within:border-accent">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          autoFocus
-                          placeholder="0"
-                          value={typeof value === "number" && value > 0 ? String(value) : ""}
-                          onChange={(e) => {
-                            const digits = e.target.value.replace(/\D/g, "").slice(0, 7);
-                            setValue(doc.id, digits ? Number(digits) : 0);
-                          }}
-                          className="w-24 bg-transparent text-right font-mono text-base font-semibold tabular-nums text-ink outline-none placeholder:text-ink-faint"
-                          aria-label={`Montant versé au ${doc.name}`}
-                        />
-                        <span className="font-mono text-xs font-semibold text-ink-soft">DA</span>
+                      <Identity
+                        employee={doc}
+                        dimmed={!selected}
+                        subtitle={doc.role === "chef" ? "Médecin chef · non compté dans la paie" : "Remplaçant · montant du jour"}
+                      />
+                      <span
+                        aria-hidden
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                          selected ? "border-accent bg-accent text-white" : "border-line"
+                        }`}
+                      >
+                        {selected && <Check size={14} strokeWidth={3} />}
                       </span>
-                    </label>
+                    </button>
+                    {selected && doc.role === "medecin" && (
+                      <label className="flex items-center justify-between gap-3 px-2 pb-3 pl-14">
+                        <span className="text-[13px] font-semibold text-ink">Montant du jour</span>
+                        <span className="flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-3 focus-within:border-accent">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            autoFocus
+                            placeholder="0"
+                            value={typeof value === "number" && value > 0 ? String(value) : ""}
+                            onChange={(e) => {
+                              const digits = e.target.value.replace(/\D/g, "").slice(0, 7);
+                              setValue(doc.id, digits ? Number(digits) : 0);
+                            }}
+                            className="w-24 bg-transparent text-right font-mono text-base font-semibold tabular-nums text-ink outline-none placeholder:text-ink-faint"
+                            aria-label={`Montant versé au ${doc.name}`}
+                          />
+                          <span className="font-mono text-xs font-semibold text-ink-soft">DA</span>
+                        </span>
+                      </label>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        <section className="-mx-2">
+          {doctors.length > 0 && <h3 className={SECTION_TITLE}>Personnel</h3>}
+          <ul className="flex flex-col">
+            {staff.map((emp) => {
+              const value = draft[emp.id];
+              return (
+                <li key={emp.id}>
+                  {emp.role === "manipulateur" ? (
+                    <div className="flex items-center justify-between gap-3 rounded-md px-2 py-2.5">
+                      <Identity employee={emp} dimmed={value === undefined} />
+                      <NumberStepper
+                        label={`Scanners de ${emp.name}`}
+                        value={typeof value === "number" ? value : 0}
+                        onChange={(n) => setValue(emp.id, n > 0 ? n : undefined)}
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      {/* Toute la ligne est l'interrupteur: plus facile à toucher sur téléphone. */}
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={value !== undefined}
+                        onClick={() => setValue(emp.id, value === undefined ? true : undefined)}
+                        className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-paper/70"
+                      >
+                        <Identity employee={emp} dimmed={value === undefined} />
+                        <Toggle decorative checked={value !== undefined} />
+                      </button>
+                      {/* Seulement pour qui fait des scanners (ou a déjà des scanners ce jour-là). */}
+                      {value !== undefined && canDoBonusScans(emp.role) && (emp.doesScans || typeof value === "number") && (
+                        <div className="-mt-1 flex items-center justify-between gap-3 pb-2 pl-14 pr-2">
+                          {typeof value === "number" ? (
+                            <>
+                              <span className="text-[13px] font-semibold text-manip">
+                                Scanners en plus
+                                <span className="ml-1.5 font-mono text-xs font-normal text-ink-soft">
+                                  +{(value * rates.scanBonus).toLocaleString("fr-FR")} DA
+                                </span>
+                              </span>
+                              <NumberStepper
+                                label={`Scanners faits en plus par ${emp.name}`}
+                                value={value}
+                                onChange={(n) => setValue(emp.id, n > 0 ? n : true)}
+                              />
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setValue(emp.id, 1)}
+                              className="-ml-2 flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold text-ink-soft transition-colors hover:bg-manip-wash hover:text-manip"
+                            >
+                              <Plus size={14} strokeWidth={2.4} />
+                              Scanners en plus
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </>
                   )}
                 </li>
               );
             })}
           </ul>
         </section>
-      )}
-
-      <section className="-mx-2">
-        {doctors.length > 0 && <h3 className={SECTION_TITLE}>Personnel</h3>}
-        <ul className="flex flex-col">
-          {staff.map((emp) => {
-            const value = draft[emp.id];
-            return (
-              <li key={emp.id}>
-                {emp.role === "manipulateur" ? (
-                  <div className="flex items-center justify-between gap-3 rounded-md px-2 py-2.5">
-                    <Identity employee={emp} dimmed={value === undefined} />
-                    <NumberStepper
-                      label={`Scanners de ${emp.name}`}
-                      value={typeof value === "number" ? value : 0}
-                      onChange={(n) => setValue(emp.id, n > 0 ? n : undefined)}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    {/* Toute la ligne est l'interrupteur: plus facile à toucher sur téléphone. */}
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={value !== undefined}
-                      onClick={() => setValue(emp.id, value === undefined ? true : undefined)}
-                      className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-paper/70"
-                    >
-                      <Identity employee={emp} dimmed={value === undefined} />
-                      <Toggle decorative checked={value !== undefined} />
-                    </button>
-                    {/* Seulement pour qui fait des scanners (ou a déjà des scanners ce jour-là). */}
-                    {value !== undefined && canDoBonusScans(emp.role) && (emp.doesScans || typeof value === "number") && (
-                      <div className="-mt-1 flex items-center justify-between gap-3 pb-2 pl-14 pr-2">
-                        {typeof value === "number" ? (
-                          <>
-                            <span className="text-[13px] font-semibold text-manip">
-                              Scanners en plus
-                              <span className="ml-1.5 font-mono text-xs font-normal text-ink-soft">
-                                +{(value * rates.scanBonus).toLocaleString("fr-FR")} DA
-                              </span>
-                            </span>
-                            <NumberStepper
-                              label={`Scanners faits en plus par ${emp.name}`}
-                              value={value}
-                              onChange={(n) => setValue(emp.id, n > 0 ? n : true)}
-                            />
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setValue(emp.id, 1)}
-                            className="-ml-2 flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold text-ink-soft transition-colors hover:bg-manip-wash hover:text-manip"
-                          >
-                            <Plus size={14} strokeWidth={2.4} />
-                            Scanners en plus
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      </fieldset>
 
       {error && <p className="mt-3 rounded-md bg-danger-wash px-3 py-2 text-sm font-medium text-danger">{error}</p>}
     </Modal>

@@ -43,6 +43,11 @@ export function monthKey(date: Date): string {
   return format(date, "yyyy-MM");
 }
 
+/** Mois en cours en Algérie (UTC+1 toute l'année), même si le serveur est en UTC. */
+export function currentMonthKey(): string {
+  return new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 7);
+}
+
 export interface MonthGrid {
   weeks: Date[][];
   monthDate: Date;

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { readAttendance, readEmployees, setAttendanceDay } from "@/lib/db";
+import { readAttendance, readClosures, readEmployees, setAttendanceDay } from "@/lib/db";
 import { isFridayISO, isValidISODate } from "@/lib/dates";
 
 const putSchema = z.object({
@@ -15,6 +15,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   }
   if (isFridayISO(date)) {
     return NextResponse.json({ error: "Le vendredi est un jour de repos, aucune présence ne peut être saisie." }, { status: 400 });
+  }
+
+  if ((await readClosures())[date.slice(0, 7)]) {
+    return NextResponse.json({ error: "Ce mois est clôturé. Rouvrez-le pour le modifier." }, { status: 409 });
   }
 
   const body = await request.json().catch(() => null);

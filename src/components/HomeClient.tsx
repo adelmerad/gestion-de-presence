@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AttendanceDay, AttendanceStore, BonusStore, Employee, Rates } from "@/lib/types";
-import { formatMonthYear, monthKey as getMonthKey } from "@/lib/dates";
+import { AttendanceDay, AttendanceStore, BonusStore, ClosureStore, Employee, MonthClosure, Rates } from "@/lib/types";
+import { currentMonthKey, formatMonthYear, monthKey as getMonthKey } from "@/lib/dates";
 import { PageHeader } from "./ui/PageHeader";
 import { CalendarMonth } from "./CalendarMonth";
 import { MonthNav } from "./MonthNav";
@@ -14,16 +14,50 @@ interface HomeClientProps {
   initialAttendance: AttendanceStore;
   rates: Rates;
   initialBonuses: BonusStore;
+  initialClosures: ClosureStore;
 }
 
-export function HomeClient({ employees, initialAttendance, rates, initialBonuses }: HomeClientProps) {
+/** Message d'erreur envoyé par l'API, ou un message général. */
+async function apiError(res: Response): Promise<Error> {
+  const data: { error?: string } | null = await res.json().catch(() => null);
+  return new Error(data?.error ?? "Échec de l'enregistrement. Réessayez.");
+}
+
+export function HomeClient({ employees, initialAttendance, rates, initialBonuses, initialClosures }: HomeClientProps) {
   const [monthDate, setMonthDate] = useState(() => new Date());
   const [attendance, setAttendance] = useState<AttendanceStore>(initialAttendance);
   const [bonuses, setBonuses] = useState<BonusStore>(initialBonuses);
+  const [closures, setClosures] = useState<ClosureStore>(initialClosures);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const monthKey = useMemo(() => getMonthKey(monthDate), [monthDate]);
   const monthLabel = formatMonthYear(monthDate);
+
+  // Un mois clôturé garde les employés et tarifs du jour de sa clôture.
+  const settingsFor = (month: string) => closures[month] ?? { employees, rates };
+  const closure = closures[monthKey];
+  const shown = settingsFor(monthKey);
+
+  async function handleCloseMonth(total: number) {
+    const res = await fetch(`/api/closures/${monthKey}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ total }),
+    });
+    if (!res.ok) throw await apiError(res);
+    const saved: MonthClosure = await res.json();
+    setClosures((prev) => ({ ...prev, [monthKey]: saved }));
+  }
+
+  async function handleReopenMonth() {
+    const res = await fetch(`/api/closures/${monthKey}`, { method: "DELETE" });
+    if (!res.ok) throw await apiError(res);
+    setClosures((prev) => {
+      const next = { ...prev };
+      delete next[monthKey];
+      return next;
+    });
+  }
 
   async function handleSaveDay(dateISO: string, entries: AttendanceDay) {
     const res = await fetch(`/api/attendance/${dateISO}`, {
@@ -32,7 +66,7 @@ export function HomeClient({ employees, initialAttendance, rates, initialBonuses
       body: JSON.stringify({ entries }),
     });
     if (!res.ok) {
-      throw new Error("save failed");
+      throw await apiError(res);
     }
     const data: { date: string; entries: AttendanceDay } = await res.json();
     setAttendance((prev) => {
@@ -76,20 +110,24 @@ export function HomeClient({ employees, initialAttendance, rates, initialBonuses
           <CalendarMonth
             monthDate={monthDate}
             attendance={attendance}
-            employees={employees}
-            rates={rates}
+            employees={shown.employees}
+            settingsFor={settingsFor}
             onDayClick={setSelectedDate}
           />
         </div>
         <div className="w-full shrink-0 lg:sticky lg:top-9 lg:w-[19rem]">
           <MonthSummaryPanel
-            employees={employees}
+            employees={shown.employees}
             attendance={attendance}
             monthKey={monthKey}
             monthLabel={monthLabel}
-            rates={rates}
-            bonuses={bonuses[monthKey] ?? {}}
+            rates={shown.rates}
+            bonuses={closure?.bonuses ?? bonuses[monthKey] ?? {}}
             onSaveBonus={handleSaveBonus}
+            closure={closure}
+            canClose={monthKey <= currentMonthKey()}
+            onCloseMonth={handleCloseMonth}
+            onReopenMonth={handleReopenMonth}
           />
         </div>
       </div>
@@ -98,9 +136,10 @@ export function HomeClient({ employees, initialAttendance, rates, initialBonuses
         <DayEditorModal
           key={selectedDate}
           dateISO={selectedDate}
-          employees={employees}
+          employees={settingsFor(selectedDate.slice(0, 7)).employees}
           entries={attendance[selectedDate] ?? {}}
-          rates={rates}
+          rates={settingsFor(selectedDate.slice(0, 7)).rates}
+          readOnly={Boolean(closures[selectedDate.slice(0, 7)])}
           onClose={() => setSelectedDate(null)}
           onSave={handleSaveDay}
         />

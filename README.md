@@ -9,15 +9,16 @@ Pensée d'abord pour le téléphone, elle s'utilise depuis n'importe où, à plu
 - **Calendrier mensuel** : saisie des présences jour par jour. Le jour de repos hebdomadaire (vendredi) est verrouillé. Chaque case montre les personnes présentes, et le montant du jour sur grand écran.
 - **Médecin du jour** : chaque jour, on désigne le médecin de garde. Le médecin responsable du centre est suivi sans être compté dans la paie ; les médecins remplaçants sont payés selon un montant saisi pour la journée.
 - **Plusieurs modes de rémunération** :
-  - à la journée de présence, selon le rôle ;
+  - à la journée de présence, selon le rôle, ou selon un tarif propre à l'employé ;
   - à l'acte (nombre d'examens réalisés dans la journée) pour les postes payés au rendement ;
   - avec un bonus par examen quand un membre du personnel payé à la journée réalise aussi des examens ;
   - au montant libre, saisi chaque jour, pour les remplacements ;
   - au salaire mensuel fixe, quelle que soit la présence.
 - **Prime du mois** : montant libre ajouté au total d'un(e) technicien(ne) ou réceptionniste pour un mois donné.
 - **Fiche de paie du mois** : total par employé et total général, recalculés à chaque saisie.
+- **Clôture du mois** : fige la fiche de paie avec les tarifs, rôles, salaires et primes du moment, et verrouille les présences et les primes du mois. Un mois clôturé peut être rouvert après confirmation ; il est alors recalculé avec les réglages actuels.
 - **Gestion de l'équipe** : ajout, modification et désactivation des employés. Un employé désactivé disparaît du calendrier mais son historique de paie est conservé.
-- **Tarifs réglables** : le montant journalier ou par acte de chaque rôle, ainsi que le bonus par examen, se règlent depuis l'interface. Le calcul utilise toujours les réglages actuels : changer un tarif, un rôle ou un salaire fixe modifie aussi les totaux des mois passés.
+- **Tarifs réglables** : le montant journalier ou par acte de chaque rôle, ainsi que le bonus par examen, se règlent depuis l'interface. Tant qu'un mois n'est pas clôturé, il est calculé avec les réglages actuels : changer un tarif, un rôle ou un salaire fixe modifie aussi son total.
 - **Accès protégé** par mot de passe, avec session persistante sur chaque appareil. Après 3 essais, la connexion est bloquée pour cette adresse IP jusqu'à la fin des 10 minutes.
 - **Interface adaptée au téléphone** : navigation par onglets, fenêtres de saisie en panneau bas, cibles tactiles larges.
 
@@ -37,7 +38,7 @@ Pensée d'abord pour le téléphone, elle s'utilise depuis n'importe où, à plu
 src/
 ├── app/
 │   ├── (app)/            Pages protégées : calendrier, employés, tarifs
-│   ├── api/              Routes REST : présences, employés, tarifs, primes, diagnostic
+│   ├── api/              Routes REST : présences, employés, tarifs, primes, clôtures, diagnostic
 │   ├── login/            Page de connexion et actions serveur (connexion / déconnexion)
 │   └── globals.css       Palette de couleurs et thème (variables CSS)
 ├── components/           Composants d'interface (calendrier, fiche de paie, formulaires)
@@ -82,7 +83,7 @@ npm run lint    # vérification du code
 
 > **Attention :** si `.env.local` contient les variables Upstash, l'application lancée en développement lit et modifie les **données de production**. Pour travailler sur des données de test, retirez ou renommez ce fichier : les fichiers JSON du dossier `data/` sont alors utilisés.
 
-Pour importer le contenu du dossier `data/` (employés, présences, tarifs et primes) dans la base Redis (refusé si la base contient déjà des présences, sauf avec `--force`, qui les remplace) :
+Pour importer le contenu du dossier `data/` (employés, présences, tarifs, primes et clôtures) dans la base Redis (refusé si la base contient déjà des présences, sauf avec `--force`, qui les remplace) :
 
 ```bash
 node --env-file=.env.local scripts/migrate-to-redis.mjs

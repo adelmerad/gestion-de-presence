@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { readEmployees, setBonus } from "@/lib/db";
+import { readClosures, readEmployees, setBonus } from "@/lib/db";
 import { canGetMonthBonus } from "@/lib/types";
 
 const putSchema = z.object({
@@ -18,6 +18,9 @@ export async function PUT(request: NextRequest) {
   }
 
   const { month, employeeId, amount } = parsed.data;
+  if ((await readClosures())[month]) {
+    return NextResponse.json({ error: "Ce mois est clôturé. Rouvrez-le pour le modifier." }, { status: 409 });
+  }
   const employee = (await readEmployees()).find((e) => e.id === employeeId);
   if (!employee) {
     return NextResponse.json({ error: "Employé introuvable" }, { status: 404 });

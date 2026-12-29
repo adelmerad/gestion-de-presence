@@ -64,6 +64,23 @@ export interface BonusStore {
   [monthKey: string]: { [employeeId: string]: number };
 }
 
+/**
+ * Mois clôturé: copie des réglages au moment de la clôture. La paie du mois
+ * est calculée avec cette copie, donc un changement de tarif, de rôle ou de
+ * salaire ne la modifie plus. Ses présences et primes sont verrouillées.
+ */
+export interface MonthClosure {
+  closedAt: string;
+  employees: Employee[];
+  rates: Rates;
+  bonuses: { [employeeId: string]: number };
+}
+
+/** Mois clôturés: "YYYY-MM" -> copie des réglages. */
+export interface ClosureStore {
+  [monthKey: string]: MonthClosure;
+}
+
 export const ROLE_LABELS: Record<Role, string> = {
   technicien: "Technicien(ne)",
   receptionniste: "Réceptionniste",

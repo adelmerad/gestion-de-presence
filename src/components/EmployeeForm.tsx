@@ -199,7 +199,7 @@ export function EmployeeForm({ employee, onClose, onSubmit }: EmployeeFormProps)
                 checked={customRate}
                 onChange={setCustomRate}
                 title="Tarif par jour personnalisé"
-                hint="Remplace le tarif du rôle pour cet employé, y compris pour les mois passés."
+                hint="Remplace le tarif du rôle pour cet employé, y compris pour les mois passés non clôturés."
               >
                 <AmountField
                   label="Montant par jour"

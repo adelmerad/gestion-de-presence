@@ -6,15 +6,17 @@ import { DayCell } from "./DayCell";
 interface CalendarMonthProps {
   monthDate: Date;
   attendance: AttendanceStore;
+  /** Équipe du mois affiché (pour la légende). */
   employees: Employee[];
-  rates: Rates;
+  /** Employés et tarifs d'un mois: la grille montre aussi des jours des mois voisins. */
+  settingsFor: (monthKey: string) => { employees: Employee[]; rates: Rates };
   onDayClick: (dateISO: string) => void;
 }
 
 // Une seule entrée pour les deux rôles de médecin (même couleur).
 const LEGEND_LABELS: Partial<Record<Role, string>> = { medecin: "Médecin" };
 
-export function CalendarMonth({ monthDate, attendance, employees, rates, onDayClick }: CalendarMonthProps) {
+export function CalendarMonth({ monthDate, attendance, employees, settingsFor, onDayClick }: CalendarMonthProps) {
   const { weeks } = buildMonthGrid(monthDate);
   // Rôles présents dans l'équipe; "chef" est regroupé sous "medecin".
   const legendRoles = ROLES.filter(
@@ -37,6 +39,7 @@ export function CalendarMonth({ monthDate, attendance, employees, rates, onDayCl
           ))}
           {weeks.flat().map((date) => {
             const dateISO = toISODate(date);
+            const settings = settingsFor(dateISO.slice(0, 7));
             return (
               <DayCell
                 key={dateISO}
@@ -44,8 +47,8 @@ export function CalendarMonth({ monthDate, attendance, employees, rates, onDayCl
                 monthDate={monthDate}
                 isFridayCell={isFriday(date)}
                 entries={attendance[dateISO]}
-                employees={employees}
-                rates={rates}
+                employees={settings.employees}
+                rates={settings.rates}
                 onClick={() => onDayClick(dateISO)}
               />
             );

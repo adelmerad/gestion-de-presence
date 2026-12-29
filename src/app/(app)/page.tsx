@@ -1,4 +1,4 @@
-import { readAttendance, readBonuses, readEmployees, readRates } from "@/lib/db";
+import { readAttendance, readBonuses, readClosures, readEmployees, readRates } from "@/lib/db";
 import { HomeClient } from "@/components/HomeClient";
 
 // Les données viennent d'un fichier local qui change en permanence:
@@ -6,12 +6,21 @@ import { HomeClient } from "@/components/HomeClient";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [employees, attendance, rates, bonuses] = await Promise.all([
+  const [employees, attendance, rates, bonuses, closures] = await Promise.all([
     readEmployees(),
     readAttendance(),
     readRates(),
     readBonuses(),
+    readClosures(),
   ]);
 
-  return <HomeClient employees={employees} initialAttendance={attendance} rates={rates} initialBonuses={bonuses} />;
+  return (
+    <HomeClient
+      employees={employees}
+      initialAttendance={attendance}
+      rates={rates}
+      initialBonuses={bonuses}
+      initialClosures={closures}
+    />
+  );
 }

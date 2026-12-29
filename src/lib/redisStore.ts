@@ -1,5 +1,5 @@
 import { Redis } from "@upstash/redis";
-import { AttendanceDay, AttendanceStore, BonusStore, Employee, RateKey, Rates } from "./types";
+import { AttendanceDay, AttendanceStore, BonusStore, ClosureStore, Employee, MonthClosure, RateKey, Rates } from "./types";
 import { SEED_EMPLOYEES, SEED_RATES } from "./seed";
 import { envValue } from "./env";
 
@@ -12,6 +12,7 @@ const KEY_EMPLOYEE_ORDER = "employees:order"; // liste des ids, ordre d'ajout
 const KEY_ATTENDANCE = "attendance"; // hash date ISO -> AttendanceDay (JSON)
 const KEY_RATES = "rates"; // hash rôle -> montant
 const KEY_BONUSES = "bonuses"; // hash "YYYY-MM:idEmployé" -> montant
+const KEY_CLOSURES = "closures"; // hash "YYYY-MM" -> MonthClosure (JSON)
 const KEY_SEEDED = "seeded";
 
 const url = () => envValue("UPSTASH_REDIS_REST_URL", "KV_REST_API_URL");
@@ -127,6 +128,20 @@ export async function setBonus(monthKey: string, employeeId: string, amount: num
   } else {
     await redis().hdel(KEY_BONUSES, field);
   }
+}
+
+export async function readClosures(): Promise<ClosureStore> {
+  const all = await readHash(KEY_CLOSURES);
+  return Object.fromEntries(Object.entries(all).map(([month, raw]) => [month, JSON.parse(raw) as MonthClosure]));
+}
+
+/** HSETNX: un mois déjà clôturé n'est jamais écrasé. Renvoie false dans ce cas. */
+export async function addClosure(monthKey: string, closure: MonthClosure): Promise<boolean> {
+  return Number(await redis().hsetnx(KEY_CLOSURES, monthKey, JSON.stringify(closure))) === 1;
+}
+
+export async function removeClosure(monthKey: string): Promise<void> {
+  await redis().hdel(KEY_CLOSURES, monthKey);
 }
 
 const loginKey = (ip: string) => `login:attempts:${ip}`;

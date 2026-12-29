@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { AttendanceStore, canGetMonthBonus, Employee, Rates } from "@/lib/types";
+import { AttendanceStore, canGetMonthBonus, Employee, MonthClosure, Rates } from "@/lib/types";
 import { monthlyTotals } from "@/lib/payroll";
 import { ROLE_STYLES } from "@/lib/roleStyles";
 import { BonusModal } from "./BonusModal";
+import { MonthClosureControls } from "./MonthClosureControls";
 
 interface MonthSummaryPanelProps {
   employees: Employee[];
@@ -16,12 +17,29 @@ interface MonthSummaryPanelProps {
   /** Primes du mois affiché, par id d'employé. */
   bonuses: Record<string, number>;
   onSaveBonus: (employeeId: string, amount: number) => Promise<void>;
+  /** Présent si le mois est clôturé: tout est alors en lecture seule. */
+  closure: MonthClosure | undefined;
+  canClose: boolean;
+  onCloseMonth: (total: number) => Promise<void>;
+  onReopenMonth: () => Promise<void>;
 }
 
 const formatDA = (n: number) => n.toLocaleString("fr-FR");
 
 /** Récapitulatif présenté comme une fiche de paie: lignes à points de conduite, total souligné double. */
-export function MonthSummaryPanel({ employees, attendance, monthKey, monthLabel, rates, bonuses, onSaveBonus }: MonthSummaryPanelProps) {
+export function MonthSummaryPanel({
+  employees,
+  attendance,
+  monthKey,
+  monthLabel,
+  rates,
+  bonuses,
+  onSaveBonus,
+  closure,
+  canClose,
+  onCloseMonth,
+  onReopenMonth,
+}: MonthSummaryPanelProps) {
   const { perEmployee, grandTotal } = monthlyTotals(employees, attendance, monthKey, rates, bonuses);
   const [bonusEmployee, setBonusEmployee] = useState<Employee | null>(null);
 
@@ -53,7 +71,10 @@ export function MonthSummaryPanel({ employees, attendance, monthKey, monthLabel,
                     </span>
                   )}
                 </p>
-                {canGetMonthBonus(employee.role) && (
+                {closure && bonus > 0 && (
+                  <p className="pl-2.5 text-xs font-semibold text-accent">Prime +{formatDA(bonus)} DA</p>
+                )}
+                {!closure && canGetMonthBonus(employee.role) && (
                   <button
                     type="button"
                     onClick={() => setBonusEmployee(employee)}
@@ -88,6 +109,17 @@ export function MonthSummaryPanel({ employees, attendance, monthKey, monthLabel,
           {formatDA(grandTotal)} <span className="text-xs font-semibold text-ink-soft">DA</span>
         </span>
       </footer>
+
+      {(closure || canClose) && (
+        <MonthClosureControls
+          key={monthKey}
+          monthLabel={monthLabel}
+          closure={closure}
+          total={grandTotal}
+          onCloseMonth={onCloseMonth}
+          onReopenMonth={onReopenMonth}
+        />
+      )}
 
       {bonusEmployee && (
         <BonusModal
